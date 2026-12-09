@@ -1,0 +1,30 @@
+---
+import Base from '../layouts/Base.astro';
+import raw from '../data/events.txt?raw';
+import { lp, type Lang } from '../config/site';
+import { getT } from '../i18n';
+const { lang } = Astro.props as { lang: Lang }; const t = getT(lang), e = t.events, L = (p: string) => lp(lang, p);
+// 1行 = 日付|参加人数|イベント名（src/data/events.txt を編集すると自動集計）
+const ev = raw.split('\n').filter(l => l.trim() && !l.startsWith('#')).map(l => { const [date, n, ...x] = l.split('|'); return { date, n: +n, title: x.join('|') }; }).sort((a, b) => b.date.localeCompare(a.date));
+const total = ev.length, people = ev.reduce((s, x) => s + x.n, 0), max = Math.max(...ev.map(x => x.n));
+const mc = ev.filter(x => x.title.includes('マイクラ')).length, siege = ev.filter(x => x.title.includes('攻城戦')).length;
+const years = [...new Set(ev.map(x => x.date.slice(0, 4)))].sort().reverse();
+const byYear = years.map(y => ({ y, list: ev.filter(x => x.date.startsWith(y)) })), peak = Math.max(...byYear.map(b => b.list.length));
+const from = ev[ev.length - 1].date.slice(0, 7);
+---
+<Base title={e.title} description={e.intro(from)} crumbs={[{ label: 'SERVER', href: '/server/' }, { label: e.title }]}>
+  <div class="wrap ev"><h1>{e.title}</h1>
+    <p>{e.intro(from)}</p>
+    <ul class="stats">
+      <li><b>{e.times(total)}</b>{e.cTotal}</li><li><b>{e.persons(people)}</b>{e.cPeople}</li>
+      <li><b>{e.persons(max)}</b>{e.cMax}</li><li><b>{e.times(mc)}</b>{e.cMc}</li><li><b>{e.times(siege)}</b>{e.cSiege}</li>
+    </ul>
+    <h2 class="px">{e.byYear}</h2>
+    <ul class="bars">{byYear.map(b => <li><span>{b.y}</span><i style={`width:${Math.round(b.list.length / peak * 100)}%`}></i><span>{e.times(b.list.length)}</span></li>)}</ul>
+    <h2 class="px">{e.history}</h2>
+    {byYear.map((b, i) => <details open={i === 0}><summary>{e.year(b.y, b.list.length)}</summary>
+      <div style="overflow-x:auto"><table><thead><tr><th>{e.colDate}</th><th>{e.colEvent}</th><th>{e.colPeople}</th></tr></thead>
+      <tbody>{b.list.map(x => <tr><td>{x.date}</td><td>{x.title}</td><td>{x.n}</td></tr>)}</tbody></table></div></details>)}
+    <p><a class="btn alt" href={L('/server/')}>← SERVER</a></p>
+  </div>
+</Base>

@@ -1,0 +1,44 @@
+---
+import Base from '../layouts/Base.astro';
+import SkinFront from '../components/SkinFront.astro';
+import Stamp from '../components/Stamp.astro';
+import raw from '../data/events.txt?raw';
+import { getEntry, render } from 'astro:content';
+import { links, u, lp, names, type Lang } from '../config/site';
+import { getT } from '../i18n';
+const { lang } = Astro.props as { lang: Lang }; const t = getT(lang), nm = names(lang), L = (p: string) => lp(lang, p);
+const e = (lang === 'en' ? await getEntry('profile_en', 'index') : null) ?? (await getEntry('profile', 'index'))!;
+const d = e.data, { Content } = await render(e);
+const evCount = raw.split('\n').filter(l => l.trim() && !l.startsWith('#')).length;
+const tl = [...d.timeline].sort((a, b) => b.date.localeCompare(a.date)); // 新しい順（同じ月は日付ありが先）
+const toc = [['activities', t.profile.activities], ['skills', t.profile.skills], ['timeline', t.profile.timeline], ['links', t.profile.links]];
+---
+<Base title="PROFILE" ogSlug={`${lang}/profile`} description={d.catch || undefined} crumbs={[{ label: 'PROFILE' }]}>
+  <div class="wrap"><h1>PROFILE</h1>
+    <section class="ps" aria-label={t.profile.cardLabel}>
+      <div class="ps-char"><SkinFront skin={u('/skin.png')} /><div class="ps-floor" aria-hidden="true"></div></div>
+      <div>
+        <Stamp id="vol1" size={104} class="stp-r" />
+        <p class="px name">{nm.author}</p><p class="meta">{lang === 'en' ? 'koirdsuzu' : `${nm.reading} / koirdsuzu`}</p>
+        {d.badges.length > 0 && <ul class="badges">{d.badges.map(b => <li>{b}</li>)}</ul>}
+        <p>{d.catch}</p>
+        <dl class="mini">
+          <div><dt>{t.profile.events}</dt><dd><b>{t.profile.times(evCount)}</b><span>{t.profile.total}</span></dd></div>
+          {d.stats.map(s => <div><dt>{s.label}</dt><dd><b>{s.value}</b><span>{s.note}</span></dd></div>)}
+        </dl>
+      </div>
+    </section>
+    <ul class="toc">{toc.map(([id, l]) => <li><a class="btn alt" href={`#${id}`}>{l}</a></li>)}</ul>
+    <div class="prose"><Content /></div>
+    {d.facts.length > 0 && <dl class="facts">{d.facts.map(x => <><dt>{x.label}</dt><dd>{x.value}</dd></>)}</dl>}
+    {d.activities.length > 0 && <><h2 class="px" id="activities">{t.profile.activities}</h2>
+      <ul class="grid">{d.activities.map(a => <li><div class="card"><span class="b"><h3>{a.title}</h3><p>{a.body}</p>{a.href && <p><a href={L(a.href)}>{t.profile.more}</a></p>}</span></div></li>)}</ul></>}
+    {d.skills.length > 0 && <><h2 class="px" id="skills">{t.profile.skills}</h2>
+      {d.skills.map(s => <div class="skill"><h3>{s.group}</h3><ul class="chips">{s.items.map(i => <li>{i}</li>)}</ul></div>)}</>}
+    {tl.length > 0 && <><h2 class="px" id="timeline">{t.profile.timeline}</h2>
+      <ol class="tl">{tl.map((x, i) => <>{(i === 0 || x.date.slice(0, 4) !== tl[i - 1].date.slice(0, 4)) && <li class="tl-year px">{x.date.slice(0, 4)}{lang === 'en' ? '' : '年'}</li>}<li><time>{x.date}</time>{x.text}</li></>)}</ol></>}
+    <h2 class="px" id="links">{t.profile.links}</h2>
+    <ul class="chips lk">{links.map(l => <li><a class="btn alt" href={l.url} target="_blank" rel="noopener noreferrer">{l.label} ↗</a></li>)}</ul>
+    <p><a class="btn" href={L('/contact/')}>{t.profile.toContact}</a></p>
+  </div>
+</Base>

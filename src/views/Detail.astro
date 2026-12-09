@@ -1,0 +1,35 @@
+---
+import Base from '../layouts/Base.astro';
+import { Image } from 'astro:assets';
+import { render } from 'astro:content';
+import { lp, type Lang } from '../config/site';
+import { getT } from '../i18n';
+import { entries, findEntry } from '../lib/content';
+const { lang, section, item } = Astro.props as { lang: Lang; section: 'development' | 'server' | 'projects' | 'news' | 'blog'; item: { entry: any; fallback: boolean } };
+const t = getT(lang), L = (p: string) => lp(lang, p), f = t.fields, entry = item.entry, d = entry.data, day = (x: Date) => x.toISOString().slice(0, 10);
+const { Content } = await render(entry);
+const all = (await entries(section, lang)).filter(i => !i.entry.data.draft).sort((a, b) => +b.entry.data.date - +a.entry.data.date), idx = all.findIndex(i => i.entry.id === entry.id);
+const newer = idx > 0 ? all[idx - 1] : null, older = idx >= 0 && idx < all.length - 1 ? all[idx + 1] : null;
+const related = (await Promise.all((d.related as string[]).map(async r => { const [sec, ...rest] = r.split('/'), x = await findEntry(sec, rest.join('/'), lang); return x ? { href: `/${sec}/${x.entry.id}/`, title: x.entry.data.title } : null; }))).filter(Boolean) as { href: string; title: string }[];
+---
+<Base title={d.title} description={d.summary || undefined} ogSlug={`${lang}/${section}/${entry.id}`} crumbs={[{ label: t.sections[section].title, href: `/${section}/` }, { label: d.title }]}>
+  <div class="wrap"><h1>{d.title}</h1>
+    <p class="meta">{day(d.date)} {d.category && <span class="tag">{d.category}</span>} {d.status && <span class="tag st">{d.status}</span>}</p>
+    {item.fallback && <p class="meta">{t.detail.fallback}</p>}
+    {d.summary && <p>{d.summary}</p>}
+    {d.thumbnail && <Image class="hero-img" src={d.thumbnail} width={960} height={540} alt="" />}
+    <div class="prose"><Content /></div>
+    {d.images.length > 0 && <ul class="gal">{d.images.map((im: any) => <li><a href={im.src.src} target="_blank" rel="noopener"><figure><Image src={im.src} width={480} height={270} alt={im.alt} loading="lazy" />{im.alt && <figcaption>{im.alt}</figcaption>}</figure></a></li>)}</ul>}
+    <dl class="f">
+      {d.tech.length > 0 && <><dt>{f.tech}</dt><dd>{d.tech.join(' / ')}</dd></>}
+      {d.versions && <><dt>{f.versions}</dt><dd>{d.versions}</dd></>}
+      {d.status && <><dt>{f.status}</dt><dd>{d.status}</dd></>}
+      {d.links.length > 0 && <><dt>{f.links}</dt><dd><ul>{d.links.map((l: any) => <li><a href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a></li>)}</ul></dd></>}
+      {related.length > 0 && <><dt>{f.related}</dt><dd><ul>{related.map(r => <li><a href={L(r.href)}>{r.title}</a></li>)}</ul></dd></>}
+    </dl>
+    {(newer || older) && <nav class="pn" aria-label={t.detail.navLabel}>
+      {older ? <a class="btn alt" href={L(`/${section}/${older.entry.id}/`)}>← {older.entry.data.title}</a> : <span></span>}
+      {newer ? <a class="btn alt" href={L(`/${section}/${newer.entry.id}/`)}>{newer.entry.data.title} →</a> : <span></span>}</nav>}
+    <p><a class="btn alt" href={L(`/${section}/`)}>{t.sections[section].title} · {t.detail.list}</a> <a class="btn alt" href={L('/')}>HOME</a></p>
+  </div>
+</Base>

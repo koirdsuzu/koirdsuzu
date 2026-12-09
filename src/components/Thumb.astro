@@ -1,0 +1,5 @@
+---
+import { Image } from 'astro:assets';
+const { src, w = 480 } = Astro.props;
+---
+{src ? <Image class="th" src={src} width={w} height={Math.round(w * 9 / 16)} alt="" loading="lazy" /> : <span class="th"></span>}

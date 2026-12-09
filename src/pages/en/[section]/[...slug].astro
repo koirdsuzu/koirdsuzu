@@ -1,0 +1,13 @@
+---
+import V from '../../../views/Detail.astro';
+import { listSections } from '../../../i18n';
+import { entries } from '../../../lib/content';
+export async function getStaticPaths() {
+  const out: any[] = [];
+  for (const section of listSections) for (const item of await entries(section, 'en')) out.push({ params: { section, slug: item.entry.id }, props: { item } });
+  return out;
+}
+const { section } = Astro.params as { section: 'development' | 'server' | 'projects' | 'news' | 'blog' };
+const { item } = Astro.props;
+---
+<V lang="en" section={section} item={item} />

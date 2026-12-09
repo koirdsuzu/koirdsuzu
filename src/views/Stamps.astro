@@ -1,0 +1,29 @@
+---
+import Base from '../layouts/Base.astro';
+import { Image } from 'astro:assets';
+import { stampGroups } from '../data/stamps';
+import { lp, type Lang } from '../config/site';
+import { getT } from '../i18n';
+const { lang } = Astro.props as { lang: Lang }; const t = getT(lang), s = t.stamps, en = lang === 'en';
+const imgs = import.meta.glob('../assets/stamps/*.{png,jpg,jpeg,webp}', { eager: true, import: 'default' }) as Record<string, ImageMetadata>;
+const pic = (id: string) => Object.entries(imgs).find(([k]) => k.split('/').pop()!.replace(/\.\w+$/, '') === id)?.[1];
+---
+<Base title={s.title} ogSlug={`${lang}/stamps`} description={s.desc} crumbs={[{ label: s.title }]}>
+  <div class="wrap"><h1>{s.title}</h1>
+    <p>{s.lead}</p>
+    <p><a class="btn" href={lp(lang, '/gacha/')}>🎰 {s.gacha}</a></p>
+    {stampGroups.map(g => <><h2 class="px">{en ? g.titleEn : g.title}</h2>
+      <ul class="grid">{g.items.map(it => { const ti = en ? it.titleEn : it.title; return <li><div class="card stamp-card">
+        <div class="stamp">{pic(it.id) ? <Image src={pic(it.id)!} width={400} height={400} alt={s.imgAlt(ti)} loading="lazy" /> : <span class="px">{ti.replace(/^.*(Vol\.\d+)$/, '$1')}</span>}</div>
+        <span class="b"><h3>{ti}</h3><p class="meta">{it.date} {s.sale}</p><p><a class="btn" href={it.url} target="_blank" rel="noopener noreferrer">{s.store}</a></p></span>
+      </div></li>; })}</ul></>)}
+  </div>
+  <script>
+    import { unlock } from '../scripts/achievements';
+    document.addEventListener('astro:page-load', () => { // 全スタンプを見終えたら実績
+      const cards = [...document.querySelectorAll('.stamp-card')]; if (!cards.length) return;
+      const seen = new Set<Element>(), io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { seen.add(e.target); io.unobserve(e.target); if (seen.size === cards.length) unlock('stamps'); } }), { threshold: 0.6 });
+      cards.forEach(c => io.observe(c));
+    });
+  </script>
+</Base>
