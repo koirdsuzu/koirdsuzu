@@ -1,0 +1,113 @@
+---
+import '../styles/global.css';
+import { ClientRouter } from 'astro:transitions';
+import Sound from '../components/Sound.astro';
+import { site, links, credits, analytics, u, getLang, names } from '../config/site';
+import { getT } from '../i18n';
+const lang = getLang(Astro.url.pathname), t = getT(lang), nm = names(lang), pre = lang === 'en' ? '/en' : '';
+const { title, crumbs = [], hero = false, noindex = false, description, image, ogSlug } = Astro.props;
+const desc = description ?? `${nm.name} - ${t.tagline}`;
+const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const ogImg = new URL(image ?? (ogSlug ? u(`/og/${ogSlug}.png`) : u('/og.png')), Astro.site).href;
+const tw = links.find(l => l.id === 'twitter'), twUser = tw ? '@' + new URL(tw.url).pathname.replace(/\//g, '') : '';
+const base = import.meta.env.BASE_URL.replace(/\/$/, ''), rel = Astro.url.pathname.slice(base.length) || '/';
+const jaRel = rel.replace(/^\/en(?=\/|$)/, '') || '/', enRel = '/en' + (jaRel === '/' ? '/' : jaRel), hasAlt = !jaRel.startsWith('/404');
+const jaUrl = new URL(base + jaRel, Astro.site).href, enUrl = new URL(base + enRel, Astro.site).href, switchHref = base + (lang === 'en' ? jaRel : enRel);
+const nav = [['/', 'HOME'], ...Object.entries(t.sections).map(([k, v]) => [`/${k}/`, v.title]), ['/contact/', 'CONTACT']];
+const path = Astro.url.pathname, full = title ? `${title} | ${nm.name}` : nm.name;
+---
+<html lang={lang}>
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <ClientRouter />
+  {noindex && <meta name="robots" content="noindex" />}
+  <title>{full}</title>
+  <link rel="icon" type="image/png" href={u('/favicon.png')} />
+  <link rel="canonical" href={canonical} /><meta name="theme-color" content="#2f7d32" /><meta name="color-scheme" content="light dark" />
+  <link rel="manifest" href={u('/manifest.webmanifest')} /><link rel="apple-touch-icon" href={u('/apple-touch-icon.png')} /><meta name="apple-mobile-web-app-capable" content="yes" /><meta name="mobile-web-app-capable" content="yes" />
+  {hasAlt && <><link rel="alternate" hreflang="ja" href={jaUrl} /><link rel="alternate" hreflang="en" href={enUrl} /><link rel="alternate" hreflang="x-default" href={jaUrl} /></>}
+  <link rel="alternate" type="application/rss+xml" title="RSS" href={u(pre + '/rss.xml')} />
+  <meta property="og:type" content="website" /><meta property="og:site_name" content={nm.name} /><meta property="og:locale" content={t.locale} />
+  <meta property="og:title" content={full} /><meta property="og:description" content={desc} /><meta property="og:url" content={canonical} />
+  <meta property="og:image" content={ogImg} /><meta property="og:image:alt" content={`${nm.author} / ${nm.name}`} />
+  {!image && <><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /></>}
+  <meta name="twitter:card" content="summary_large_image" /><meta name="twitter:title" content={full} /><meta name="twitter:description" content={desc} /><meta name="twitter:image" content={ogImg} />
+  {twUser && <meta name="twitter:site" content={twUser} />}<meta name="description" content={desc} />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet" />
+  {analytics.cloudflareToken && <script is:inline defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: analytics.cloudflareToken })}></script>}
+  <script is:inline>
+    const flags = () => { const c = document.documentElement.classList; c.add('has-js'); if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) c.add('js'); };
+    flags(); document.addEventListener('astro:after-swap', flags);
+    const theme = () => { let v = null; try { v = localStorage.getItem('koipi.theme'); } catch {} if (!v) v = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; document.documentElement.dataset.theme = v; };
+    theme(); document.addEventListener('astro:after-swap', theme);
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">{t.skip}</a>
+  <header class="site"><div class="wrap">
+    <a class="logo" href={u(pre + '/')}><img src={u('/logo-sm.webp')} alt={`${nm.author} / ${nm.name}`} width="107" height="40" /></a>
+    {hasAlt && <a class="lang" href={switchHref} hreflang={lang === 'en' ? 'ja' : 'en'} lang={lang === 'en' ? 'ja' : 'en'} aria-label={t.otherLabel}>{t.other}</a>}
+    <button class="theme-btn" type="button" aria-label={t.theme.toDark} data-dark={t.theme.toDark} data-light={t.theme.toLight}>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg>
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="gnav"><span class="mb-ico" aria-hidden="true">☰</span><span class="mb-txt">MENU</span></button>
+    <nav id="gnav" aria-label={t.navLabel}><ul>
+      {nav.map(([h, l]) => <li><a href={u(pre + h)} aria-current={path === u(pre + h) || (h !== '/' && path.startsWith(u(pre + h))) ? 'page' : undefined}>{l}</a></li>)}
+    </ul></nav>
+  </div></header>
+  {!hero && crumbs.length > 0 && <div class="wrap crumbs"><a href={u(pre + '/')}>HOME</a>{crumbs.map(c => <> / {c.href ? <a href={u(pre + c.href)}>{c.label}</a> : <span>{c.label}</span>}</>)}</div>}
+  <main id="main" tabindex="-1"><slot /></main>
+  <Sound />
+  <div id="toasts" class="toasts" role="status" aria-live="polite" transition:persist="toasts"></div>
+  <footer class="site"><div class="wrap">
+    <ul>{links.map(l => <li><a href={l.url} rel="noopener noreferrer" target="_blank">{l.label}</a></li>)}<li><a href={u(pre + '/rss.xml')}>{t.rss}</a></li></ul>
+    <p class="credit">{credits.map((c, i) => <>{i > 0 && ' / '}{c.role[lang]}{lang === 'en' ? ': ' : '：'}<a href={c.url} target="_blank" rel="noopener noreferrer">{c.name}</a></>)}</p>
+    {analytics.cloudflareToken && <p class="credit">{t.analytics}</p>}
+    <small>© {new Date().getFullYear()} {nm.author}</small>
+  </div></footer>
+<script>
+  const setMenu = (open: boolean) => {
+    const btn = document.querySelector<HTMLButtonElement>('.menu-btn'), nav = document.getElementById('gnav'); if (!btn || !nav) return;
+    nav.classList.toggle('open', open); btn.setAttribute('aria-expanded', String(open));
+    btn.querySelector('.mb-txt')!.textContent = open ? 'CLOSE' : 'MENU'; btn.querySelector('.mb-ico')!.textContent = open ? '✕' : '☰';
+  };
+  const syncTheme = () => { const b = document.querySelector<HTMLButtonElement>('.theme-btn'); if (!b) return; const dark = document.documentElement.dataset.theme === 'dark'; const l = dark ? b.dataset.light! : b.dataset.dark!; b.setAttribute('aria-label', l); b.title = l; b.setAttribute('aria-pressed', String(dark)); };
+  document.addEventListener('astro:page-load', syncTheme);
+  document.addEventListener('click', e => {
+    const t = e.target as HTMLElement;
+    if (t.closest('.theme-btn')) { const v = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = v; try { localStorage.setItem('koipi.theme', v); } catch {} syncTheme(); }
+    else if (t.closest('.menu-btn')) setMenu(!document.getElementById('gnav')?.classList.contains('open'));
+    else if (t.closest('#gnav a') || t.id === 'gnav') setMenu(false);
+  });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('gnav')?.classList.contains('open')) { setMenu(false); document.querySelector<HTMLElement>('.menu-btn')?.focus(); } });
+  matchMedia('(min-width: 761px)').addEventListener('change', e => { if (e.matches) setMenu(false); });
+  document.addEventListener('astro:page-load', () => {
+    if (!document.documentElement.classList.contains('js')) return;
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.12 });
+    document.querySelectorAll<HTMLElement>('main .wrap h2, main .grid > li, .prose, .skill, .tl li, .who').forEach((el, i) => { el.classList.add('rv'); el.style.transitionDelay = `${(i % 4) * 60}ms`; io.observe(el); });
+  });
+</script>
+<script>
+  import { unlock } from '../scripts/achievements';
+  import { navigate } from 'astro:transitions/client';
+  const secretUrl = () => import.meta.env.BASE_URL.replace(/\/$/, '') + (document.documentElement.lang === 'en' ? '/en' : '') + '/secret/';
+  const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a']; let buf: string[] = [];
+  addEventListener('keydown', e => {
+    const t = e.target as HTMLElement; if (/INPUT|TEXTAREA|SELECT/.test(t.tagName)) return;
+    buf = [...buf, e.key.length === 1 ? e.key.toLowerCase() : e.key].slice(-10);
+    if (buf.join() === KONAMI.join()) { buf = []; unlock('konami'); setTimeout(() => navigate(secretUrl()), 1600); }
+  });
+  let bell = 0, bellT = 0; // ロゴの鈴を5回連続タップ
+  document.addEventListener('click', e => {
+    if (!(e.target as HTMLElement).closest('.logo')) return; const n = Date.now(); bell = n - bellT < 1500 ? bell + 1 : 1; bellT = n;
+    if (bell >= 5) { e.preventDefault(); e.stopPropagation(); bell = 0; unlock('bell'); }
+  }, true);
+  if ('serviceWorker' in navigator && import.meta.env.PROD) addEventListener('load', () => navigator.serviceWorker.register(import.meta.env.BASE_URL.replace(/\/$/, '') + '/sw.js').catch(() => {})); // PWA
+  document.addEventListener('astro:page-load', () => { // 深夜の訪問・英語に切り替え
+    if (new Date().getHours() < 4) unlock('owl');
+    if (document.documentElement.lang === 'en') unlock('hello');
+  });
+</script>
+</body></html>

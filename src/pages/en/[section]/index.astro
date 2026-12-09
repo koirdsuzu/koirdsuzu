@@ -1,0 +1,7 @@
+---
+import V from '../../../views/SectionList.astro';
+import { listSections } from '../../../i18n';
+export const getStaticPaths = () => listSections.map(section => ({ params: { section } }));
+const { section } = Astro.params as { section: 'development' | 'server' | 'projects' | 'news' | 'blog' };
+---
+<V lang="en" section={section} />

@@ -1,0 +1,66 @@
+---
+import Base from '../layouts/Base.astro';
+import { Image } from 'astro:assets';
+import { stampGroups } from '../data/stamps';
+import { lp, type Lang } from '../config/site';
+import { getT } from '../i18n';
+const { lang } = Astro.props as { lang: Lang }; const t = getT(lang), g = t.gacha, en = lang === 'en', L = (p: string) => lp(lang, p);
+const imgs = import.meta.glob('../assets/stamps/*.png', { eager: true, import: 'default' }) as Record<string, ImageMetadata>;
+const pic = (id: string) => Object.entries(imgs).find(([k]) => k.endsWith(`/${id}.png`))?.[1];
+const items = stampGroups.flatMap(gr => gr.items).map(i => ({ id: i.id, title: en ? i.titleEn : i.title, rare: i.id === 'vol1' || i.id === 'friends5' }));
+const i18n = JSON.stringify({ done: g.done, shaking: g.shaking, isNew: g.isNew, dup: g.dup, rare: g.rare, progress: '{a} / {b}', total: g.total('{n}'), next: g.next(0, 0) });
+---
+<Base title={g.title} description={g.lead} ogSlug={`${lang}/gacha`} crumbs={[{ label: 'LINE', href: '/stamps/' }, { label: g.title }]}>
+  <div class="wrap" id="gx" data-i18n={i18n} data-lang={lang}><h1>{g.title}</h1>
+    <p>{g.lead}</p>
+    <section class="cc gm" aria-labelledby="gm-t"><h2 class="px" id="gm-t">GACHA</h2>
+      <div class="cap" id="cap" aria-hidden="true"></div>
+      <p class="g-row"><button id="pull" class="btn" type="button">{g.pull}</button><span id="gmsg" role="status"></span></p>
+      <div id="gres" class="gres" hidden aria-label={g.resultLabel}><div class="gres-img" id="gres-img"></div><p class="px gres-t"><span id="gres-new" class="tag st" hidden></span> <span id="gres-name"></span></p><p id="gres-rare" class="meta" hidden></p></div>
+      <p class="meta" id="gtotal"></p>
+    </section>
+    <h2 class="px">{g.zukan} <small class="meta" id="gprog"></small></h2>
+    <ul class="zukan">{items.map(it => <li data-id={it.id} data-w={it.rare ? 1 : 4} data-rare={it.rare ? '1' : '0'} data-name={it.title}>
+      <div class="zimg">{pic(it.id) && <Image src={pic(it.id)!} width={300} height={300} alt="" loading="lazy" />}<span class="zq px" aria-hidden="true">?</span></div>
+      <span class="zn">{it.title}</span>{it.rare && <span class="tag">★★★</span>}</li>)}</ul>
+    <p><a class="btn alt" href={L('/stamps/')}>{g.toStamps}</a></p>
+  </div>
+  <script>
+    import { unlock } from '../scripts/achievements';
+    const KEY = 'koipi.gacha';
+    const read = (): { got: string[]; last: string; n: number } => { try { return { got: [], last: '', n: 0, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { got: [], last: '', n: 0 }; } };
+    const write = (s: unknown) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
+    const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+    let timer = 0;
+    document.addEventListener('astro:page-load', () => {
+      const root = document.getElementById('gx'); if (!root) return;
+      const I = JSON.parse(root.dataset.i18n!), lis = [...root.querySelectorAll<HTMLElement>('.zukan li')], total = lis.length;
+      const pull = document.getElementById('pull') as HTMLButtonElement, msg = document.getElementById('gmsg')!, cap = document.getElementById('cap')!;
+      const res = document.getElementById('gres')!, resImg = document.getElementById('gres-img')!, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const render = () => {
+        const s = read(); lis.forEach(li => li.classList.toggle('got', s.got.includes(li.dataset.id!)));
+        document.getElementById('gprog')!.textContent = I.progress.replace('{a}', String(s.got.length)).replace('{b}', String(total));
+        document.getElementById('gtotal')!.textContent = s.n ? I.total.replace('{n}', String(s.n)) : '';
+        const used = s.last === today(); pull.disabled = used;
+        if (used) { const nx = new Date(); nx.setHours(24, 0, 0, 0); const mins = Math.max(0, Math.ceil((+nx - Date.now()) / 60000)); msg.textContent = `${I.done}（${root.dataset.lang === 'en' ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${Math.floor(mins / 60)}時間${mins % 60}分`}）`; }
+        else if (!res.hidden) msg.textContent = ''; else msg.textContent = '';
+      };
+      const choose = () => { let r = Math.random() * lis.reduce((a, li) => a + Number(li.dataset.w), 0); for (const li of lis) { r -= Number(li.dataset.w); if (r <= 0) return li; } return lis[0]; };
+      pull.addEventListener('click', () => {
+        const s0 = read(); if (s0.last === today()) return; pull.disabled = true; res.hidden = true; msg.textContent = I.shaking;
+        cap.classList.add('shake');
+        setTimeout(() => {
+          cap.classList.remove('shake'); const li = choose(), s = read(), isNew = !s.got.includes(li.dataset.id!);
+          if (isNew) s.got.push(li.dataset.id!); s.last = today(); s.n++; write(s);
+          resImg.replaceChildren(li.querySelector('img')?.cloneNode(true) ?? ''); (resImg.firstElementChild as HTMLElement | null)?.removeAttribute('loading');
+          document.getElementById('gres-name')!.textContent = li.dataset.name!;
+          const nw = document.getElementById('gres-new')!; nw.hidden = !isNew; nw.textContent = I.isNew;
+          const rr = document.getElementById('gres-rare')!; rr.hidden = li.dataset.rare !== '1' && isNew; rr.textContent = isNew ? I.rare : I.dup; rr.hidden = isNew && li.dataset.rare !== '1';
+          res.hidden = false; res.classList.remove('pop'); void res.offsetWidth; res.classList.add('pop');
+          unlock('gacha'); if (s.got.length >= total) unlock('collect'); render();
+        }, reduce ? 0 : 1100);
+      });
+      render(); window.clearInterval(timer); timer = window.setInterval(render, 60000);
+    });
+  </script>
+</Base>

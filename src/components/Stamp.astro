@@ -1,0 +1,7 @@
+---
+import { Image } from 'astro:assets';
+const { id, size = 140, alt = '', class: cls = '' } = Astro.props;
+const imgs = import.meta.glob('../assets/stamps/*.png', { eager: true, import: 'default' }) as Record<string, ImageMetadata>;
+const img = Object.entries(imgs).find(([k]) => k.endsWith(`/${id}.png`))?.[1];
+---
+{img && <Image src={img} width={size * 2} height={size * 2} alt={alt} class={`stp ${cls}`} style={`width:${size}px;height:${size}px`} loading="lazy" />}

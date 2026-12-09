@@ -1,0 +1,43 @@
+---
+import Base from '../layouts/Base.astro';
+import Thumb from '../components/Thumb.astro';
+import Stamp from '../components/Stamp.astro';
+import { lp, type Lang } from '../config/site';
+import { getT } from '../i18n';
+import { entries } from '../lib/content';
+const { lang, section } = Astro.props as { lang: Lang; section: 'development' | 'server' | 'projects' | 'news' | 'blog' };
+const t = getT(lang), L = (p: string) => lp(lang, p), s = t.sections[section], list = section === 'news', day = (d: Date) => d.toISOString().slice(0, 10);
+const items = (await entries(section, lang)).filter(i => !i.entry.data.draft).sort((a, b) => +b.entry.data.date - +a.entry.data.date);
+const cats = [...new Set(items.map(i => i.entry.data.category).filter(Boolean))] as string[];
+const attrs = (i: typeof items[number]) => ({ 'data-cat': i.entry.data.category ?? '', 'data-q': `${i.entry.data.title} ${i.entry.data.summary} ${i.entry.data.tech.join(' ')}`.toLowerCase() });
+---
+<Base title={s.title} ogSlug={`${lang}/${section}`} description={s.desc} crumbs={[{ label: s.title }]}>
+  <div class="wrap"><h1>{s.title}</h1><p>{s.desc}</p>
+    {section === 'server' && <p><a class="btn" href={L('/server/events/')}>{t.list.events}</a></p>}
+    {items.length > 1 && <div id="filter" class="filter" hidden data-unit={lang === 'en' ? ' items' : '件'}>
+      <label>{t.list.search} <input id="q" type="search" /></label>
+      {cats.length > 1 && <ul class="chips"><li><button type="button" class="chip" data-c="" aria-pressed="true">{t.list.all}</button></li>{cats.map(c => <li><button type="button" class="chip" data-c={c} aria-pressed="false">{c}</button></li>)}</ul>}
+      <p class="meta" id="count" aria-live="polite"></p>
+    </div>}
+    {items.length === 0 ? <div class="empty"><Stamp id="friends2" size={120} class="stp-c" /><p>{t.empty}</p></div> : list ?
+      <ul class="nl">{items.map(i => <li {...attrs(i)}><a href={L(`/${section}/${i.entry.id}/`)}><time>{day(i.entry.data.date)}</time>{i.entry.data.category && <span class="tag">{i.entry.data.category}</span>}{i.fallback && <span class="tag">{t.list.only}</span>}<span class="tt">{i.entry.data.title}</span>{i.entry.data.summary && <span class="sm">{i.entry.data.summary}</span>}</a></li>)}</ul> :
+      <ul class="grid">{items.map(i => <li {...attrs(i)}><a class="card" href={L(`/${section}/${i.entry.id}/`)}>
+        <Thumb src={i.entry.data.thumbnail} />
+        <span class="b">{i.entry.data.category && <span class="tag">{i.entry.data.category}</span>} {i.entry.data.status && <span class="tag st">{i.entry.data.status}</span>} {i.fallback && <span class="tag">{t.list.only}</span>} <span class="meta">{day(i.entry.data.date)}</span>
+          <h2 class="ct">{i.entry.data.title}</h2><p>{i.entry.data.summary}</p>
+          {i.entry.data.tech.length > 0 && <span class="meta">{i.entry.data.tech.slice(0, 4).join(' / ')}</span>}</span></a></li>)}</ul>}
+  </div>
+  <script>
+    document.addEventListener('astro:page-load', () => {
+      const f = document.getElementById('filter');
+      if (f) {
+        f.hidden = false; let cat = '', q = ''; const unit = f.dataset.unit ?? '';
+        const items = [...document.querySelectorAll<HTMLElement>('[data-q]')], chips = [...f.querySelectorAll<HTMLButtonElement>('.chip')];
+        const apply = () => { let n = 0; items.forEach(li => { const ok = (!cat || li.dataset.cat === cat) && (!q || li.dataset.q!.includes(q)); li.hidden = !ok; if (ok) n++; }); document.getElementById('count')!.textContent = `${n}${unit}`; };
+        chips.forEach(b => b.addEventListener('click', () => { cat = b.dataset.c!; chips.forEach(x => x.setAttribute('aria-pressed', String(x === b))); apply(); }));
+        document.getElementById('q')!.addEventListener('input', e => { q = (e.target as HTMLInputElement).value.trim().toLowerCase(); apply(); });
+        apply();
+      }
+    });
+  </script>
+</Base>

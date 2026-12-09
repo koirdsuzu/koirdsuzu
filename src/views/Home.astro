@@ -1,0 +1,52 @@
+---
+import Base from '../layouts/Base.astro';
+import Stamp from '../components/Stamp.astro';
+import { u, lp, names, type Lang } from '../config/site';
+import { getT, listSections } from '../i18n';
+import { entries } from '../lib/content';
+const { lang } = Astro.props as { lang: Lang }; const t = getT(lang), nm = names(lang), L = (p: string) => lp(lang, p), day = (d: Date) => d.toISOString().slice(0, 10);
+const news = (await entries('news', lang)).filter(i => !i.entry.data.draft).sort((a, b) => +b.entry.data.date - +a.entry.data.date).slice(0, 3);
+const all = [['profile', t.sections.profile], ...listSections.map(k => [k, t.sections[k]])] as const;
+const data = Object.fromEntries(all.map(([k, v]) => [k, { title: v.title, desc: v.desc, href: L(`/${k}/`) }]));
+const first = news[0]?.entry.data;
+---
+<Base hero>
+  <section class="hero" id="hero" aria-label={t.world} data-sections={JSON.stringify(data)} data-secret={L('/secret/')} data-news={JSON.stringify(first ? { title: first.title, date: day(first.date).replaceAll('-', '/') } : null)}>
+    <div id="world"></div>
+    <div class="title"><h1><img class="hero-logo" src={u('/logo.webp')} alt={`${nm.author} / ${nm.name}`} width="880" height="330" /></h1><p class="px">{t.tagline}</p></div>
+    <p class="hint">{t.hint}</p>
+    <div class="ctl"><a class="btn alt" href="#menu">▼ {t.menu}</a><button class="btn alt" id="reset" type="button">{t.reset}</button></div>
+    <aside id="panel" role="dialog" aria-labelledby="pt" hidden>
+      <h2 id="pt"></h2><p id="pd"></p>
+      <a class="btn" id="pl" href="#">{t.open}</a> <button class="btn alt" id="pc" type="button">{t.close}</button>
+    </aside>
+  </section>
+  <div class="wrap">
+    <h2 class="px" id="menu" tabindex="-1">{t.menu}</h2>
+    <ul class="grid">{all.map(([k, v]) => <li><a class="card" href={L(`/${k}/`)}><span class="b"><span class="tag">{v.obj}</span><h3>{v.title}</h3><p>{v.desc}</p></span></a></li>)}<li><a class="card" href={L('/stamps/')}><span class="b"><span class="tag">{t.homeStamps.tag}</span><h3>{t.homeStamps.title}</h3><p>{t.homeStamps.desc}</p></span></a></li><li><a class="card" href={L('/gacha/')}><span class="b"><span class="tag">{t.homeGacha.tag}</span><h3>{t.homeGacha.title}</h3><p>{t.homeGacha.desc}</p></span></a></li></ul>
+    <h2 class="px">{t.latest}</h2>
+    {news.length ? <ul class="grid">{news.map(i => <li><a class="card" href={L(`/news/${i.entry.id}/`)}><span class="b"><span class="meta">{day(i.entry.data.date)}</span> {i.fallback && <span class="tag">{t.list.only}</span>}<h3>{i.entry.data.title}</h3><p>{i.entry.data.summary}</p></span></a></li>)}</ul> : <p>{t.empty}</p>}
+    <p><a href={L('/news/')}>{t.more}</a></p>
+    <h2 class="px">{nm.author}</h2>
+    <Stamp id="friends3" size={120} class="stp-r" />
+    <p>{t.profile.body} <a href={L('/profile/')}>PROFILE</a></p>
+  </div>
+  <script>
+    import { startWorld } from '../scripts/world';
+    import { unlock } from '../scripts/achievements';
+    import { navigate } from 'astro:transitions/client';
+    let cur: ReturnType<typeof startWorld> = null;
+    const $ = (id: string) => document.getElementById(id)!;
+    const init = () => {
+      const hero = document.getElementById('hero'); if (!hero || !hero.dataset.sections) return;
+      const news = hero.dataset.news ? JSON.parse(hero.dataset.news) : null, S = JSON.parse(hero.dataset.sections), panel = $('panel'), close = () => { panel.hidden = true; };
+      cur = startWorld($('world'), k => { const s = S[k]; $('pt').textContent = s.title; $('pd').textContent = s.desc; ($('pl') as HTMLAnchorElement).href = s.href; panel.hidden = false; $('pc').focus(); }, Object.fromEntries(Object.entries(S).map(([k, v]: any) => [k, v.title])), () => !panel.hidden, id => { unlock(id); if (id === 'diamond') setTimeout(() => navigate(hero.dataset.secret!), 1600); }, news);
+      if (!cur) { document.body.classList.add('fallback'); hero.style.height = 'auto'; $('reset').hidden = true; }
+      else $('reset').addEventListener('click', () => { cur!.reset(); close(); });
+      $('pc').addEventListener('click', close);
+    };
+    document.addEventListener('astro:page-load', init);
+    document.addEventListener('astro:before-swap', () => { cur?.dispose(); cur = null; });
+    addEventListener('keydown', e => { if (e.key === 'Escape') { const p = document.getElementById('panel'); if (p) p.hidden = true; } });
+  </script>
+</Base>

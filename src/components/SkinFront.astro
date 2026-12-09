@@ -1,0 +1,8 @@
+---
+const { skin } = Astro.props;
+// [スキン上のx,y,幅,高さ, 表示位置x,y]（1単位=1px。ベース層→上着層の順に重ねる）
+const parts = [[4,20,4,12,4,20],[4,36,4,12,4,20],[20,52,4,12,8,20],[4,52,4,12,8,20],[20,20,8,12,4,8],[20,36,8,12,4,8],[44,20,4,12,0,8],[44,36,4,12,0,8],[36,52,4,12,12,8],[52,52,4,12,12,8],[8,8,8,8,4,0],[40,8,8,8,4,0]];
+---
+<div class="sk" role="img" aria-label="スキン画像のキャラクター" style={`--skin:url(${skin})`}>
+  {parts.map(([sx, sy, w, h, x, y]) => <i style={`left:calc(${x}*var(--s));top:calc(${y}*var(--s));width:calc(${w}*var(--s));height:calc(${h}*var(--s));background-position:calc(-${sx}*var(--s)) calc(-${sy}*var(--s))`}></i>)}
+</div>

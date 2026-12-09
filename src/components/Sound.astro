@@ -1,0 +1,51 @@
+---
+import { u, getLang } from '../config/site';
+const en = getLang(Astro.url.pathname) === 'en';
+---
+<div id="snd" class="snd" transition:persist="sound" data-src={u('/bgm.mp3')}>
+  <audio id="bgm" loop preload="none"></audio>
+  <div class="snd-bar" role="group" aria-label="BGM">
+    <button id="snd-toggle" class="snd-btn" type="button" aria-label="BGMを再生" title="BGMを再生">
+      <svg class="ic ic-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <svg class="ic ic-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <input id="snd-vol" class="snd-vol" type="range" min="0" max="100" value="40" aria-label="音量" />
+  </div>
+  <dialog id="snd-gate" class="gate" aria-labelledby="gate-msg">
+    <p id="gate-msg">{en ? 'This site plays sound. Turn the sound on to enjoy it.' : 'このサイトでは音声が流れます。サウンドをONにしてお楽しみください。'}</p>
+    <div class="gate-btns">
+      <button id="gate-on" class="gbtn on" type="button">{en ? 'Sound ON' : 'サウンドをON'}</button>
+      <button id="gate-off" class="gbtn off" type="button">{en ? 'Sound OFF' : 'サウンドをOFF'}</button>
+    </div>
+  </dialog>
+</div>
+<script>
+  const root = document.getElementById('snd')!, audio = root.querySelector('audio')!;
+  const tgl = document.getElementById('snd-toggle')!, vol = document.getElementById('snd-vol') as HTMLInputElement, gate = document.getElementById('snd-gate') as HTMLDialogElement;
+  const get = (s: Storage, k: string) => { try { return s.getItem(k); } catch { return null; } };
+  const put = (s: Storage, k: string, v: string) => { try { s.setItem(k, v); } catch {} };
+  let want = false; // ユーザーが再生を望んでいるか（ページ移動後の復帰用）
+  const v0 = Number(get(localStorage, 'koipi.volume') ?? 40); vol.value = String(v0); audio.volume = v0 / 100;
+  const sync = () => { const p = !audio.paused; root.classList.toggle('playing', p); const e = document.documentElement.lang === 'en', l = p ? (e ? 'Stop BGM' : 'BGMを停止') : (e ? 'Play BGM' : 'BGMを再生'); tgl.setAttribute('aria-label', l); tgl.title = l; };
+  audio.addEventListener('play', sync); audio.addEventListener('pause', sync);
+  let last = 0; audio.addEventListener('timeupdate', () => { const n = Date.now(); if (n - last > 2000) { last = n; put(sessionStorage, 'koipi.time', String(audio.currentTime)); } });
+  const start = async () => {
+    if (!audio.src) {
+      audio.src = root.dataset.src!; const t = Number(get(sessionStorage, 'koipi.time') ?? 0);
+      if (t > 0) audio.addEventListener('loadedmetadata', () => { if (t < audio.duration) audio.currentTime = t; }, { once: true });
+    }
+    try { await audio.play(); want = true; return true; } catch { return false; }
+  };
+  tgl.addEventListener('click', async () => {
+    if (audio.paused) { put(localStorage, 'koipi.sound', 'on'); await start(); }
+    else { want = false; audio.pause(); put(localStorage, 'koipi.sound', 'off'); } // 一時停止＝今の位置を保持。再生で続きから
+  });
+  vol.addEventListener('input', () => { audio.volume = Number(vol.value) / 100; put(localStorage, 'koipi.volume', vol.value); });
+  document.getElementById('gate-on')!.addEventListener('click', () => { put(localStorage, 'koipi.sound', 'on'); gate.close(); start(); });
+  document.getElementById('gate-off')!.addEventListener('click', () => { put(localStorage, 'koipi.sound', 'off'); gate.close(); });
+  gate.addEventListener('cancel', () => put(localStorage, 'koipi.sound', 'off')); // Esc = OFF
+  document.addEventListener('astro:after-swap', () => { if (want && audio.paused) audio.play().catch(() => {}); sync(); vol.setAttribute('aria-label', document.documentElement.lang === 'en' ? 'Volume' : '音量'); });
+  // 初回は確認ダイアログ。前回ONでも自動再生をブロックされたら再度確認
+  (async () => { const pref = get(localStorage, 'koipi.sound'); if (pref === 'off') return; if (pref === 'on' && (await start())) return; gate.showModal(); })();
+  sync();
+</script>

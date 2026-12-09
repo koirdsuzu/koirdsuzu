@@ -1,0 +1,108 @@
+---
+import Base from '../layouts/Base.astro';
+import { u } from '../config/site';
+import Stamp from '../components/Stamp.astro';
+import { t, listSections } from '../i18n/ja';
+---
+<Base title="404 ページが見つかりません" noindex>
+  <div class="wrap"><h1>404 ページが見つかりません</h1>
+    <Stamp id="friends1" size={130} class="stp-r" /><p lang="en" class="meta">Page not found — it looks like you got lost in the block world.</p>
+    <p>ブロックの世界で迷子になってしまったようです。ここはゲームで遊んで待つのがおすすめ。帰り道は下にあります。</p>
+    <section class="game" aria-labelledby="gt">
+      <h2 class="px" id="gt">クリーパーラン</h2>
+      <p class="meta">ジャンプ：スペース / ↑キー / 画面タップ。クリーパーとTNTを飛び越えよう。</p>
+      <canvas id="g-cv" width="640" height="240" role="img" aria-label="ミニゲームの画面" data-skin={u('/skin.png')}></canvas>
+      <p class="g-row"><button id="g-btn" class="btn" type="button">スタート</button> <span id="g-msg" role="status" aria-live="polite"></span></p>
+      <p id="g-share" class="g-row" hidden><a id="g-x" class="btn alt" target="_blank" rel="noopener noreferrer">Xに投稿</a><button id="g-img" class="btn alt" type="button">画像を保存</button><button id="g-nat" class="btn alt" type="button" hidden>共有</button></p>
+    </section>
+    <h2 class="px">帰り道</h2>
+    <ul class="chips"><li><a href={u('/')}>HOME</a></li>{(['profile', ...listSections] as const).map(k => <li><a href={u(`/${k}/`)}>{t.sections[k].title}</a></li>)}<li><a href={u('/contact/')}>CONTACT</a></li></ul>
+  </div>
+  <script>
+    import { unlock } from '../scripts/achievements';
+    let stop: (() => void) | null = null;
+    const init = () => {
+      const cv = document.getElementById('g-cv') as HTMLCanvasElement | null; if (!cv) return; unlock('lost');
+      const c = cv.getContext('2d')!, btn = document.getElementById('g-btn') as HTMLButtonElement, msg = document.getElementById('g-msg')!, shareBox = document.getElementById('g-share')!;
+      const W = 640, H = 240, G = 196, PX = 70, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const skin = new Image(); skin.src = cv.dataset.skin!;
+      let state: 'idle' | 'run' | 'over' = 'idle', raf = 0, last = 0, dist = 0, speed = 260, y = 0, vy = 0, gap = 400, flip = 0, off = 0;
+      let obs: { x: number; w: number; h: number; k: 'c' | 't' }[] = [], clouds = [{ x: 80, y: 30 }, { x: 300, y: 60 }, { x: 520, y: 24 }];
+      let hi = 0; try { hi = Number(localStorage.getItem('koipi.hi') ?? 0); } catch {}
+      const rect = (x: number, yy: number, w: number, h: number, col: string) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(yy), w, h); };
+      const part = (sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number) => { try { c.drawImage(skin, sx, sy, sw, sh, Math.round(dx), Math.round(dy), dw, dh); } catch {} };
+      const drawPlayer = () => {
+        const top = G - 64 - y, step = state === 'run' && y === 0 ? Math.floor(flip) % 2 : 0;
+        if (!skin.complete || !skin.naturalWidth) { rect(PX, top, 16, 64, '#e6789e'); return; }
+        part(44, 20, 4, 12, PX - 8, top + 16 + (step ? 2 : 0), 8, 24); part(36, 52, 4, 12, PX + 16, top + 16 + (step ? 0 : 2), 8, 24); // 腕
+        part(4, 20, 4, 12, PX, top + 40, 8, step ? 18 : 24); part(20, 52, 4, 12, PX + 8, top + 40, 8, step ? 24 : 18);               // 脚
+        part(20, 20, 8, 12, PX, top + 16, 16, 24); part(20, 36, 8, 12, PX, top + 16, 16, 24);                                       // 胴・上着
+        part(8, 8, 8, 8, PX, top, 16, 16); part(40, 8, 8, 8, PX, top, 16, 16);                                                       // 頭・帽子
+      };
+      const FACE = ['GGGGGGGG', 'GGGGGGGG', 'GkkGGkkG', 'GkkGGkkG', 'GGGkkGGG', 'GGkkkkGG', 'GGkkkkGG', 'GGkGGkGG'];
+      const drawCreeper = (x: number, top: number) => {
+        const gr = ['#4caf50', '#43a047', '#56b85a'];
+        FACE.forEach((row, j) => [...row].forEach((ch, i) => rect(x + i * 2, top + j * 2, 2, 2, ch === 'k' ? '#101810' : gr[(i + j) % 3])));
+        for (let j = 0; j < 12; j++) for (let i = 0; i < 8; i++) rect(x + i * 2, top + 16 + j * 2, 2, 2, gr[(i * 2 + j) % 3]);
+        for (let j = 0; j < 6; j++) for (let i = 0; i < 8; i++) if (i !== 3 && i !== 4) rect(x + i * 2, top + 40 + j * 2, 2, 2, gr[(i + j) % 3]);
+      };
+      const drawTnt = (x: number, top: number, w: number) => {
+        rect(x, top, w, 32, '#d32f2f'); rect(x, top + 11, w, 10, '#f5f5f5'); rect(x, top, w, 2, '#ff6659'); rect(x, top + 30, w, 2, '#9a0007');
+        c.fillStyle = '#222'; c.font = 'bold 10px monospace'; c.textAlign = 'center'; for (let i = 0; i < w / 32; i++) c.fillText('TNT', x + 16 + i * 32, top + 20);
+      };
+      const draw = () => {
+        rect(0, 0, W, H, '#9fd3f5');
+        for (const cl of clouds) { rect(cl.x, cl.y, 56, 14, '#ffffff'); rect(cl.x + 12, cl.y - 8, 28, 10, '#ffffff'); }
+        rect(0, G, W, 8, '#4f9d3f'); rect(0, G + 8, W, H - G - 8, '#7a5230');
+        for (let x = -(off % 32); x < W; x += 32) { rect(x + 6, G + 14, 8, 8, '#6a4526'); rect(x + 20, G + 30, 8, 8, '#8a6038'); }
+        for (const o of obs) o.k === 'c' ? drawCreeper(o.x, G - 52) : drawTnt(o.x, G - 32, o.w);
+        drawPlayer();
+        c.fillStyle = '#1a1a1a'; c.font = 'bold 16px monospace'; c.textAlign = 'right'; c.fillText(`HI ${hi}  SCORE ${Math.floor(dist / 10)}`, W - 12, 24);
+        if (state !== 'run') { c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(0, 70, W, 70); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = 'bold 22px monospace'; c.fillText(state === 'over' ? 'GAME OVER' : 'PRESS START', W / 2, 112); }
+      };
+      const start = () => {
+        if (state === 'run') return; state = 'run'; dist = 0; speed = 260; y = 0; vy = 0; obs = []; gap = 420; last = 0; msg.textContent = ''; btn.hidden = true; shareBox.hidden = true; cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+      };
+      const jump = () => { if (state === 'run' && y === 0) vy = 640; };
+      const makeCard = (sc: number) => { // 共有用の画像（ゲーム画面＋スコア帯）1200x630
+        const out = document.createElement('canvas'); out.width = 1200; out.height = 630; const o = out.getContext('2d')!; o.imageSmoothingEnabled = false;
+        o.fillStyle = '#1b1d22'; o.fillRect(0, 0, 1200, 630); o.drawImage(cv, 0, 0, 1200, 450);
+        o.fillStyle = '#2f7d32'; o.fillRect(0, 450, 1200, 10); o.fillStyle = '#fff'; o.textAlign = 'left'; o.font = 'bold 56px DotGothic16, monospace'; o.fillText('クリーパーラン', 40, 535);
+        o.font = 'bold 44px DotGothic16, monospace'; o.fillText(`SCORE ${sc}  /  HI ${hi}`, 40, 595); o.textAlign = 'right'; o.font = '30px DotGothic16, monospace'; o.fillStyle = '#9fd3f5'; o.fillText('koisuzu.com', 1160, 595);
+        return out;
+      };
+      const showShare = (sc: number) => {
+        const text = `迷子ページのミニゲーム「クリーパーラン」でスコア${sc}！ サイトで迷子になると遊べるよ #こいぴ`, url = location.origin + import.meta.env.BASE_URL;
+        (document.getElementById('g-x') as HTMLAnchorElement).href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
+        const blob = () => new Promise<Blob | null>(r => makeCard(sc).toBlob(r, 'image/png'));
+        const save = document.getElementById('g-img') as HTMLButtonElement, nat = document.getElementById('g-nat') as HTMLButtonElement;
+        save.onclick = async () => { const b = await blob(); if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `koisuzu-creeper-run-${sc}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+        nat.hidden = !(navigator.share && navigator.canShare);
+        nat.onclick = async () => { const b = await blob(); if (!b) return; const f = new File([b], 'creeper-run.png', { type: 'image/png' }); try { if (navigator.canShare({ files: [f] })) await navigator.share({ text, url, files: [f] }); else await navigator.share({ text, url }); } catch {} };
+        shareBox.hidden = false;
+      };
+      const end = () => {
+        state = 'over'; const sc = Math.floor(dist / 10); if (sc >= 300) unlock('runner'); if (sc > hi) { hi = sc; try { localStorage.setItem('koipi.hi', String(hi)); } catch {} }
+        msg.textContent = `ゲームオーバー！ スコア ${sc} / ハイスコア ${hi}`; btn.textContent = 'もう一度'; btn.hidden = false; btn.focus(); draw(); showShare(sc);
+      };
+      const loop = (t: number) => {
+        if (state !== 'run') return; const dt = last ? Math.min(0.05, (t - last) / 1000) : 0; last = t;
+        speed = Math.min(560, 260 + dist / 40); dist += speed * dt; off += speed * dt; flip += dt * 9;
+        vy -= 2200 * dt; y = Math.max(0, y + vy * dt); if (y === 0) vy = 0;
+        if (!reduce) clouds.forEach(cl => { cl.x -= 20 * dt; if (cl.x < -70) cl.x = W + 20; });
+        obs.forEach(o => (o.x -= speed * dt)); obs = obs.filter(o => o.x > -80);
+        gap -= speed * dt;
+        if (gap <= 0) { const r = Math.random(), k = r < 0.5 ? 'c' : 't', w = k === 'c' ? 16 : r < 0.8 ? 32 : 64; obs.push({ x: W + 10, w, h: k === 'c' ? 52 : 32, k }); gap = speed * (0.75 + Math.random() * 0.8) + w; }
+        const px0 = PX + 3, px1 = PX + 13, pTop = G - 64 - y + 6, pBot = G - y;
+        if (obs.some(o => px1 > o.x + 3 && px0 < o.x + o.w - 3 && pBot > G - o.h + 4 && pTop < G)) { end(); return; }
+        draw(); raf = requestAnimationFrame(loop);
+      };
+      const key = (e: KeyboardEvent) => { if (e.code === 'Space' || e.code === 'ArrowUp') { if (state === 'run') { e.preventDefault(); jump(); } else if (!(e.target instanceof HTMLButtonElement) && !(e.target instanceof HTMLAnchorElement)) { e.preventDefault(); start(); } } };
+      btn.addEventListener('click', start); cv.addEventListener('pointerdown', () => (state === 'run' ? jump() : start())); addEventListener('keydown', key);
+      skin.addEventListener('load', draw); draw();
+      stop = () => { cancelAnimationFrame(raf); state = 'idle'; removeEventListener('keydown', key); };
+    };
+    document.addEventListener('astro:page-load', init);
+    document.addEventListener('astro:before-swap', () => { stop?.(); stop = null; });
+  </script>
+</Base>
