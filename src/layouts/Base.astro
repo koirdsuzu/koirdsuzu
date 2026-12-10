@@ -99,6 +99,15 @@ const path = Astro.url.pathname, full = title ? `${title} | ${nm.name}` : nm.nam
     buf = [...buf, e.key.length === 1 ? e.key.toLowerCase() : e.key].slice(-10);
     if (buf.join() === KONAMI.join()) { buf = []; unlock('konami'); setTimeout(() => navigate(secretUrl()), 1600); }
   });
+  // スマホ版コナミコマンド：指を 上上下下左右左右 とスワイプして、最後に2回タップ
+  const TOUCH = ['U', 'U', 'D', 'D', 'L', 'R', 'L', 'R', 'T', 'T']; let tbuf: string[] = [], ts: [number, number] | null = null, tlast = 0;
+  addEventListener('touchstart', e => { ts = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+  addEventListener('touchend', e => {
+    if (!ts) return; const p = e.changedTouches[0], dx = p.clientX - ts[0], dy = p.clientY - ts[1], ax = Math.abs(dx), ay = Math.abs(dy), now = Date.now(); ts = null;
+    const k = ax < 12 && ay < 12 ? 'T' : Math.max(ax, ay) > 50 ? (ax > ay ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U')) : null; if (!k) return;
+    if (now - tlast > 3000) tbuf = []; tlast = now; tbuf = [...tbuf, k].slice(-10);
+    if (tbuf.join() === TOUCH.join()) { tbuf = []; unlock('konami'); setTimeout(() => navigate(secretUrl()), 1600); }
+  }, { passive: true });
   let bell = 0, bellT = 0; // ロゴの鈴を5回連続タップ
   document.addEventListener('click', e => {
     if (!(e.target as HTMLElement).closest('.logo')) return; const n = Date.now(); bell = n - bellT < 1500 ? bell + 1 : 1; bellT = n;

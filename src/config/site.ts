@@ -28,6 +28,8 @@ export const servers = [
   { id: 'koilab', label: '恋鈴研究室', labelEn: 'Koisuzu Lab', url: 'https://dsc.gg/koilab', note: { ja: '鯖主 ・ 0.2k+', en: 'Owner · 0.2k+ members' } },
   { id: 'kamepower', label: 'かめぱわぁ～るど', labelEn: 'Kamepower World', url: 'https://discord.gg/kamepower', note: { ja: '執行部 ・ 4k+', en: 'Executive board · 4k+ members' } },
 ];
+// スタンプガチャ：1日に引ける回数
+export const gachaConfig = { daily: 1 };
 export const u = (p: string) => import.meta.env.BASE_URL.replace(/\/$/, '') + p;
 export type Lang = 'ja' | 'en';
 /** URLから言語を判定（/en/ 以下は英語） */

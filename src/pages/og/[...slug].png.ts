@@ -58,6 +58,6 @@ export async function GET({ props }: { props: { c: Card } }) {
   if (hasThumb) { try { const im = await loadImage(hasThumb); x.fillStyle = '#2b2f33'; x.fillRect(796, 168, 344, 344); x.imageSmoothingEnabled = true; x.drawImage(im, 802, 174, 332, 332); } catch {} }
   // ロゴ・サイト名
   try { const logo = await loadImage(join(process.cwd(), 'public/logo.webp')); const lw = 300; x.imageSmoothingEnabled = true; x.drawImage(logo, 60, 24, lw, lw * logo.height / logo.width); } catch {}
-  x.fillStyle = '#1a1a1a'; x.font = '28px DotGothic16'; x.textAlign = 'right'; x.fillText(`${nm}  ·  koisuzu.com`, W - 60, 566);
+  x.fillStyle = '#1a1a1a'; x.font = '28px DotGothic16'; x.textAlign = 'right'; x.fillText(`${nm}  ·  www.koisuzu.com`, W - 60, 566);
   return new Response(cv.toBuffer('image/png'), { headers: { 'Content-Type': 'image/png' } });
 }

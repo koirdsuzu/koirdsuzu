@@ -68,7 +68,7 @@ import { t, listSections } from '../i18n/ja';
         const out = document.createElement('canvas'); out.width = 1200; out.height = 630; const o = out.getContext('2d')!; o.imageSmoothingEnabled = false;
         o.fillStyle = '#1b1d22'; o.fillRect(0, 0, 1200, 630); o.drawImage(cv, 0, 0, 1200, 450);
         o.fillStyle = '#2f7d32'; o.fillRect(0, 450, 1200, 10); o.fillStyle = '#fff'; o.textAlign = 'left'; o.font = 'bold 56px DotGothic16, monospace'; o.fillText('クリーパーラン', 40, 535);
-        o.font = 'bold 44px DotGothic16, monospace'; o.fillText(`SCORE ${sc}  /  HI ${hi}`, 40, 595); o.textAlign = 'right'; o.font = '30px DotGothic16, monospace'; o.fillStyle = '#9fd3f5'; o.fillText('koisuzu.com', 1160, 595);
+        o.font = 'bold 44px DotGothic16, monospace'; o.fillText(`SCORE ${sc}  /  HI ${hi}`, 40, 595); o.textAlign = 'right'; o.font = '30px DotGothic16, monospace'; o.fillStyle = '#9fd3f5'; o.fillText('www.koisuzu.com', 1160, 595);
         return out;
       };
       const showShare = (sc: number) => {
