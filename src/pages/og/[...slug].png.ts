@@ -14,6 +14,9 @@ export async function getStaticPaths() {
     cards.push({ slug: `${lang}/profile`, title: 'PROFILE', sub: t.sections.profile.desc, tag: '', lang });
     cards.push({ slug: `${lang}/contact`, title: 'CONTACT', sub: t.contact.lead, tag: '', lang });
     cards.push({ slug: `${lang}/stamps`, title: t.stamps.title, sub: t.stamps.lead, tag: 'LINE', lang });
+    cards.push({ slug: `${lang}/quiz`, title: t.quiz.title, sub: t.quiz.lead, tag: 'GAME', lang });
+    cards.push({ slug: `${lang}/omikuji`, title: t.omikuji.title, sub: t.omikuji.lead, tag: 'GAME', lang });
+    cards.push({ slug: `${lang}/memory`, title: t.memory.title, sub: t.memory.lead, tag: 'GAME', lang });
     cards.push({ slug: `${lang}/gacha`, title: t.gacha.title, sub: t.gacha.lead, tag: 'GACHA', lang });
     for (const section of listSections) {
       cards.push({ slug: `${lang}/${section}`, title: t.sections[section].title, sub: t.sections[section].desc, tag: '', lang });

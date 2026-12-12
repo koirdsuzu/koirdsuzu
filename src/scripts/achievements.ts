@@ -17,6 +17,9 @@ export const ACH: readonly { id: string; seasonal?: boolean; ja: Txt; en: Txt }[
   { id: 'sakura', seasonal: true, ja: { title: '夜桜', desc: '春の夜に、桜の花びらが舞うのを見た。', hint: '春（3〜5月）の夜の世界を見てみよう。' }, en: { title: 'Yozakura', desc: 'Saw cherry blossom petals drift on a spring night.', hint: 'In spring (Mar–May), look at the world at night.' } },
   { id: 'gacha', ja: { title: 'ガチャデビュー', desc: 'スタンプガチャを初めて引いた。', hint: 'スタンプのキャラを、ガチャで引いてみよう。' }, en: { title: 'Gacha Debut', desc: 'Pulled the sticker gacha for the first time.', hint: 'Try pulling a sticker character from the gacha.' } },
     { id: 'collect', ja: { title: 'コレクター', desc: 'スタンプガチャで6種類を集めた。', hint: '毎日ガチャを引いて、6種類を集めよう。' }, en: { title: 'Collector', desc: 'Collected six different stickers from the gacha.', hint: 'Pull every day and collect six different ones.' } },
+  { id: 'quiz', ja: { title: '診断してみた', desc: 'スタンプ診断で結果を出した。', hint: 'スタンプ診断で、自分に似たキャラを見つけよう。' }, en: { title: 'Self-Discovery', desc: 'Got a result in the sticker quiz.', hint: 'Find the character that resembles you in the sticker quiz.' } },
+  { id: 'omikuji', ja: { title: '今日の運勢', desc: '日替わりおみくじを引いた。', hint: '日替わりおみくじを引いてみよう。' }, en: { title: 'Today’s Fortune', desc: 'Drew the daily omikuji.', hint: 'Draw the daily omikuji.' } },
+  { id: 'memory', ja: { title: '記憶力バッチリ', desc: 'スタンプ神経衰弱をクリアした。', hint: 'スタンプ神経衰弱を、最後までクリアしよう。' }, en: { title: 'Sharp Memory', desc: 'Cleared the sticker memory game.', hint: 'Clear the sticker memory game.' } },
   { id: 'room', ja: { title: '秘密の部屋', desc: '隠された部屋にたどり着いた。', hint: 'このページを見つける。' }, en: { title: 'The Secret Room', desc: 'Reached the hidden room.', hint: 'Find this page.' } },
 ];
 export const required = () => ACH.filter(a => !a.seasonal); // コンプリート判定は季節限定を除く

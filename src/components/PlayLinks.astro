@@ -1,0 +1,7 @@
+---
+import { lp, type Lang } from '../config/site';
+import { getT } from '../i18n';
+const { lang, current = '' } = Astro.props as { lang: Lang; current?: string }; const t = getT(lang);
+---
+<h2 class="px">{t.play.title}</h2>
+<ul class="grid">{t.play.items.filter(i => i.href !== current).map(i => <li><a class="card" href={lp(lang, i.href)}><span class="b"><h3>{i.title}</h3><p>{i.desc}</p><span class="meta">{t.play.go}</span></span></a></li>)}</ul>

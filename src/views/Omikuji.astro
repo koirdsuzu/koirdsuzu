@@ -1,0 +1,60 @@
+---
+import Base from '../layouts/Base.astro';
+import PlayLinks from '../components/PlayLinks.astro';
+import { Image } from 'astro:assets';
+import { omikuji } from '../data/omikuji';
+import { stampGroups } from '../data/stamps';
+import { coverOf } from '../lib/stamps';
+import { type Lang } from '../config/site';
+import { getT } from '../i18n';
+const { lang } = Astro.props as { lang: Lang }; const t = getT(lang), o = t.omikuji, en = lang === 'en';
+const sets = stampGroups.flatMap(g => g.items).filter(i => coverOf(i.id));
+const data = {
+  levels: omikuji.levels.map(l => ({ key: l.key, w: l.w, name: l.name[lang], msgs: l.msgs.map(m => m[lang]) })), items: omikuji.items.map(i => i[lang]),
+  stamps: sets.map(s => ({ id: s.id, title: en ? s.titleEn : s.title })),
+  ui: { today: o.today('{d}'), streak: o.streak(0).replace('0', '{n}'), xText: o.xText('{lv}'), shaking: o.shaking, again: o.again },
+};
+---
+<Base title={o.title} description={o.lead} ogSlug={`${lang}/omikuji`} crumbs={[{ label: o.title }]}>
+  <div class="wrap" id="ox" data-omikuji={JSON.stringify(data)}><h1>{o.title}</h1>
+    <p>{o.lead}</p>
+    <section class="cc omk-box" aria-live="polite">
+      <div class="omk-tube" id="omk-tube" aria-hidden="true"></div>
+      <p class="g-row"><button id="omk-draw" class="btn" type="button">{o.draw}</button><span id="omk-msg" role="status"></span></p>
+      <div id="omk" class="omk" hidden>
+        <div class="omk-lv px" id="omk-lv"></div>
+        <div class="omk-body"><p class="meta" id="omk-date"></p><div class="omk-img" id="omk-img"></div><p class="px" id="omk-teller"></p>
+          <p id="omk-text"></p><p><strong>{o.item}</strong>: <span id="omk-item"></span></p><p class="meta" id="omk-streak"></p>
+          <p class="g-row"><a id="omk-x" class="btn alt" target="_blank" rel="noopener noreferrer">{o.x}</a></p></div>
+      </div>
+    </section>
+    <div id="omk-imgs" hidden>{sets.map(s => <Image data-id={s.id} src={coverOf(s.id)!} width={300} height={300} alt="" loading="eager" />)}</div>
+    <PlayLinks lang={lang} current="/omikuji/" />
+  </div>
+  <script>
+    import { unlock } from '../scripts/achievements';
+    import { hash, rng, pickWeighted, dayKey, yesterdayKey } from '../lib/play';
+    document.addEventListener('astro:page-load', () => {
+      const root = document.getElementById('ox'); if (!root || !root.dataset.omikuji) return;
+      const D = JSON.parse(root.dataset.omikuji), $ = (id: string) => document.getElementById(id)!, KEY = 'koipi.omikuji', reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
+      const reveal = (streak: number) => {
+        const day = dayKey(), r = rng(hash(day)), lv = pickWeighted<any>(D.levels, r()), msg = lv.msgs[Math.floor(r() * lv.msgs.length)], item = D.items[Math.floor(r() * D.items.length)], st = D.stamps[Math.floor(r() * D.stamps.length)];
+        $('omk-lv').textContent = lv.name; $('omk-date').textContent = D.ui.today.replace('{d}', day); $('omk-text').textContent = msg; $('omk-item').textContent = item; $('omk-teller').textContent = st.title;
+        const src = document.querySelector<HTMLImageElement>(`#omk-imgs img[data-id="${st.id}"]`); $('omk-img').replaceChildren(src ? (src.cloneNode(true) as HTMLElement) : '');
+        $('omk-streak').textContent = streak > 1 ? D.ui.streak.replace('{n}', String(streak)) : '';
+        ($('omk-x') as HTMLAnchorElement).href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(D.ui.xText.replace('{lv}', lv.name))}&url=${encodeURIComponent(location.origin + import.meta.env.BASE_URL)}`;
+        $('omk').hidden = false; $('omk').classList.remove('pop'); void $('omk').offsetWidth; $('omk').classList.add('pop');
+      };
+      const btn = $('omk-draw') as HTMLButtonElement, msg = $('omk-msg'), tube = $('omk-tube');
+      const s0 = read(); if (s0.last === dayKey()) { reveal(s0.streak || 1); btn.disabled = true; msg.textContent = D.ui.again; }
+      btn.addEventListener('click', () => {
+        const s = read(); if (s.last === dayKey()) return; btn.disabled = true; msg.textContent = D.ui.shaking; tube.classList.add('shake');
+        setTimeout(() => {
+          tube.classList.remove('shake'); const streak = s.last === yesterdayKey() ? (s.streak || 1) + 1 : 1;
+          try { localStorage.setItem(KEY, JSON.stringify({ last: dayKey(), streak })); } catch {} reveal(streak); msg.textContent = D.ui.again; unlock('omikuji');
+        }, reduce ? 0 : 1000);
+      });
+    });
+  </script>
+</Base>

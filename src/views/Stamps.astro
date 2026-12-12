@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import PlayLinks from '../components/PlayLinks.astro';
 import { Image } from 'astro:assets';
 import { stampGroups } from '../data/stamps';
 import { lp, type Lang } from '../config/site';
@@ -17,6 +18,7 @@ const pic = (id: string) => Object.entries(imgs).find(([k]) => k.split('/').pop(
         <div class="stamp">{pic(it.id) ? <Image src={pic(it.id)!} width={400} height={400} alt={s.imgAlt(ti)} loading="lazy" /> : <span class="px">{ti.replace(/^.*(Vol\.\d+)$/, '$1')}</span>}</div>
         <span class="b"><h3>{ti}</h3><p class="meta">{it.date} {s.sale}</p><p><a class="btn" href={it.url} target="_blank" rel="noopener noreferrer">{s.store}</a></p></span>
       </div></li>; })}</ul></>)}
+    <PlayLinks lang={lang} />
   </div>
   <script>
     import { unlock } from '../scripts/achievements';

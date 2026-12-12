@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import PlayLinks from '../components/PlayLinks.astro';
 import { Image } from 'astro:assets';
 import { stampGroups } from '../data/stamps';
 import { lp, gachaConfig, type Lang } from '../config/site';
@@ -32,10 +33,11 @@ const i18n = JSON.stringify({ done: g.done, shaking: g.shaking, isNew: g.isNew, 
     <h2 class="px">{g.zukan} <small class="meta" id="gprog"></small></h2>
     {sets.map(s => <>
       {grouped && <h3 class="px">{s.title}</h3>}
-      <ul class="zukan">{s.items.map(it => <li data-id={it.id} data-w={it.rare ? 1 : 4} data-rare={it.rare ? '1' : '0'} data-name={it.title}>
+      <ul class="zukan">{s.items.map(it => <li data-id={it.id} data-set={s.id} data-first={s.items[0].id === it.id ? '1' : '0'} data-w={it.rare ? 1 : 4} data-rare={it.rare ? '1' : '0'} data-name={it.title}>
         <div class="zimg"><Image src={it.img} width={300} height={300} alt="" loading="lazy" /><span class="zq px" aria-hidden="true">?</span></div>
         <span class="zn">{it.title}</span>{it.rare && <span class="tag">★★★</span>}</li>)}</ul></>)}
     <p><a class="btn alt" href={L('/stamps/')}>{g.toStamps}</a></p>
+    <PlayLinks lang={lang} current="/gacha/" />
   </div>
   <script>
     import { unlock } from '../scripts/achievements';
@@ -52,7 +54,7 @@ const i18n = JSON.stringify({ done: g.done, shaking: g.shaking, isNew: g.isNew, 
       const pull = document.getElementById('pull') as HTMLButtonElement, msg = document.getElementById('gmsg')!, cap = document.getElementById('cap')!;
       const res = document.getElementById('gres')!, resImg = document.getElementById('gres-img')!, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
       const render = () => {
-        const s = read(), mine = s.got.filter(id => ids.has(id)); lis.forEach(li => li.classList.toggle('got', mine.includes(li.dataset.id!)));
+        const s = read(), setIds = new Set(lis.map(li => li.dataset.set!)), mine = s.got.filter(id => ids.has(id) || setIds.has(id)); lis.forEach(li => li.classList.toggle('got', s.got.includes(li.dataset.id!) || (li.dataset.first === '1' && s.got.includes(li.dataset.set!))));
         document.getElementById('gprog')!.textContent = I.progress.replace('{a}', String(mine.length)).replace('{b}', String(total));
         document.getElementById('gtotal')!.textContent = s.n ? I.total.replace('{n}', String(s.n)) : '';
         const out = usedToday(s) >= daily; pull.disabled = out;

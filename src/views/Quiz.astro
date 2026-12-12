@@ -1,0 +1,66 @@
+---
+import Base from '../layouts/Base.astro';
+import PlayLinks from '../components/PlayLinks.astro';
+import { Image } from 'astro:assets';
+import { quiz } from '../data/quiz';
+import { coverOf } from '../lib/stamps';
+import { lp, type Lang } from '../config/site';
+import { getT } from '../i18n';
+const { lang } = Astro.props as { lang: Lang }; const t = getT(lang), q = t.quiz, L = (p: string) => lp(lang, p);
+const data = {
+  questions: quiz.questions.map(x => ({ q: x.q[lang], opts: x.opts.map(o => ({ t: o.t[lang], w: o.w })) })),
+  results: Object.fromEntries(Object.entries(quiz.results).map(([k, v]) => [k, { title: v.title[lang], desc: v.desc[lang] }])),
+  ui: { progress: q.progress(1, 1).replace('1 / 1', '{a} / {b}'), head: q.head, xText: q.xText('{n}'), site: lang === 'en' ? 'Koipi (working title)' : 'こいぴ（仮）' },
+};
+---
+<Base title={q.title} description={q.lead} ogSlug={`${lang}/quiz`} crumbs={[{ label: q.title }]}>
+  <div class="wrap" id="qx" data-quiz={JSON.stringify(data)}><h1>{q.title}</h1>
+    <p>{q.lead}</p>
+    <section id="q-start" class="cc"><p class="g-row"><button id="q-go" class="btn" type="button">{q.start}</button></p></section>
+    <section id="q-play" class="cc" hidden aria-live="polite"><p class="meta" id="q-prog"></p><h2 class="px" id="q-text" tabindex="-1"></h2><div id="q-opts" class="qopts"></div></section>
+    <section id="q-res" class="cc qres" hidden aria-live="polite">
+      <p class="meta">{q.head}</p><div id="q-img" class="qimg"></div><h2 class="px" id="q-rtitle"></h2><p id="q-rdesc"></p><p class="meta" id="q-added">{q.added}</p>
+      <p class="g-row"><button id="q-save" class="btn" type="button">{q.save}</button><a id="q-x" class="btn alt" target="_blank" rel="noopener noreferrer">{q.x}</a><button id="q-nat" class="btn alt" type="button" hidden>{q.share}</button></p>
+      <p class="g-row"><a class="btn alt" href={L('/gacha/')}>{q.toZukan}</a><button id="q-retry" class="btn alt" type="button">{q.retry}</button></p>
+    </section>
+    <div id="q-imgs" hidden>{Object.keys(quiz.results).map(k => coverOf(k) && <Image data-id={k} src={coverOf(k)!} width={400} height={400} alt="" loading="eager" />)}</div>
+    <PlayLinks lang={lang} current="/quiz/" />
+  </div>
+  <script>
+    import { unlock } from '../scripts/achievements';
+    import { scoreQuiz } from '../lib/play';
+    document.addEventListener('astro:page-load', () => {
+      const root = document.getElementById('qx'); if (!root || !root.dataset.quiz) return;
+      const D = JSON.parse(root.dataset.quiz), $ = (id: string) => document.getElementById(id)!;
+      let i = 0, picks: Record<string, number>[] = [], win = '';
+      const show = (id: string) => ['q-start', 'q-play', 'q-res'].forEach(x => ($(x).hidden = x !== id));
+      const ask = () => {
+        const Q = D.questions[i]; $('q-prog').textContent = D.ui.progress.replace('{a}', String(i + 1)).replace('{b}', String(D.questions.length));
+        $('q-text').textContent = Q.q; const box = $('q-opts'); box.replaceChildren();
+        Q.opts.forEach((o: any) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn alt qopt'; b.textContent = o.t; b.addEventListener('click', () => { picks.push(o.w); i++; i < D.questions.length ? ask() : done(); }); box.append(b); });
+        $('q-text').focus();
+      };
+      const done = () => {
+        win = scoreQuiz(picks); const R = D.results[win]; show('q-res'); $('q-rtitle').textContent = R.title; $('q-rdesc').textContent = R.desc;
+        const src = document.querySelector<HTMLImageElement>(`#q-imgs img[data-id="${win}"]`); $('q-img').replaceChildren(src ? (src.cloneNode(true) as HTMLElement) : '');
+        try { const s = JSON.parse(localStorage.getItem('koipi.gacha') || '{}'); s.got = s.got || []; if (!s.got.includes(win)) { s.got.push(win); localStorage.setItem('koipi.gacha', JSON.stringify(s)); } } catch {}
+        (document.getElementById('q-x') as HTMLAnchorElement).href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(D.ui.xText.replace('{n}', R.title))}&url=${encodeURIComponent(location.origin + import.meta.env.BASE_URL)}`;
+        unlock('quiz'); $('q-rtitle').focus();
+      };
+      const card = () => { // 共有用の結果カード 1200x630
+        const R = D.results[win], img = document.querySelector<HTMLImageElement>('#q-img img'), cv = document.createElement('canvas'); cv.width = 1200; cv.height = 630; const c = cv.getContext('2d')!;
+        const g = c.createLinearGradient(0, 0, 0, 630); g.addColorStop(0, '#79b9ea'); g.addColorStop(1, '#d6efff'); c.fillStyle = g; c.fillRect(0, 0, 1200, 630); c.fillStyle = '#4f9d3f'; c.fillRect(0, 560, 1200, 14); c.fillStyle = '#7a5230'; c.fillRect(0, 574, 1200, 56);
+        c.fillStyle = '#fff'; c.fillRect(50, 50, 480, 480); c.strokeStyle = '#2b2f33'; c.lineWidth = 8; c.strokeRect(50, 50, 480, 480); if (img) c.drawImage(img, 60, 60, 460, 460);
+        c.fillStyle = '#2b2f33'; c.font = '34px DotGothic16, sans-serif'; c.fillText(D.ui.head, 580, 130);
+        c.fillStyle = '#111'; c.font = 'bold 58px DotGothic16, sans-serif'; const words = R.title; const lines: string[] = []; let cur = ''; for (const ch of words) { if (c.measureText(cur + ch).width > 560) { lines.push(cur); cur = ch; } else cur += ch; } lines.push(cur); lines.slice(0, 3).forEach((l, k) => c.fillText(l, 580, 210 + k * 76));
+        c.fillStyle = '#2b2f33'; c.font = '28px DotGothic16, sans-serif'; c.fillText(D.ui.site + '  ·  www.koisuzu.com', 580, 530); return cv;
+      };
+      const blob = () => new Promise<Blob | null>(r => card().toBlob(r, 'image/png'));
+      $('q-save').addEventListener('click', async () => { const b = await blob(); if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `sticker-quiz-${win}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); });
+      const nat = $('q-nat') as HTMLButtonElement; nat.hidden = !(navigator.share && navigator.canShare);
+      nat.addEventListener('click', async () => { const b = await blob(); if (!b) return; const f = new File([b], 'sticker-quiz.png', { type: 'image/png' }); try { if (navigator.canShare({ files: [f] })) await navigator.share({ files: [f], url: location.origin + import.meta.env.BASE_URL }); } catch {} });
+      $('q-go').addEventListener('click', () => { i = 0; picks = []; show('q-play'); ask(); });
+      $('q-retry').addEventListener('click', () => { i = 0; picks = []; show('q-play'); ask(); });
+    });
+  </script>
+</Base>

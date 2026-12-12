@@ -1,0 +1,62 @@
+---
+import Base from '../layouts/Base.astro';
+import PlayLinks from '../components/PlayLinks.astro';
+import { Image } from 'astro:assets';
+import { poolItems } from '../lib/stamps';
+import { type Lang } from '../config/site';
+import { getT } from '../i18n';
+const { lang } = Astro.props as { lang: Lang }; const t = getT(lang), m = t.memory;
+const pool = poolItems(lang).slice(0, 30);
+const data = { ids: pool.map(p => p.id), names: pool.map(p => p.title), ui: { pairs: m.pairs(0).replace('0', '{n}'), moves: m.moves, time: m.time, best: m.best, win: m.win, newBest: m.newBest, card: m.card(0).replace('0', '{n}'), hidden: m.hidden, xText: m.xText(0, 0).replace('0', '{m}').replace('0', '{s}'), sec: m.sec(0).replace('0', '{n}') } };
+---
+<Base title={m.title} description={m.lead} ogSlug={`${lang}/memory`} crumbs={[{ label: m.title }]}>
+  <div class="wrap" id="mx" data-memory={JSON.stringify(data)}><h1>{m.title}</h1>
+    <p>{m.lead}</p>
+    <section class="cc" aria-labelledby="mm-t"><h2 class="px" id="mm-t">{m.level}</h2>
+      <ul class="chips" id="mm-levels"></ul>
+      <p class="g-row"><button id="mm-start" class="btn" type="button">{m.start}</button><span class="meta" id="mm-stats" role="status"></span></p>
+      <div id="mm-board" class="mmb"></div>
+      <div id="mm-win" class="gres" hidden><p class="px gres-t" id="mm-win-t"></p><p id="mm-win-s"></p><p class="g-row"><a id="mm-x" class="btn alt" target="_blank" rel="noopener noreferrer">{m.x}</a><button id="mm-again" class="btn alt" type="button">{m.restart}</button></p></div>
+    </section>
+    <div id="mm-imgs" hidden>{pool.map(p => <Image data-id={p.id} src={p.img} width={200} height={200} alt="" loading="eager" />)}</div>
+    <PlayLinks lang={lang} current="/memory/" />
+  </div>
+  <script>
+    import { unlock } from '../scripts/achievements';
+    import { shuffle } from '../lib/play';
+    document.addEventListener('astro:page-load', () => {
+      const root = document.getElementById('mx'); if (!root || !root.dataset.memory) return;
+      const D = JSON.parse(root.dataset.memory), $ = (id: string) => document.getElementById(id)!, KEY = 'koipi.memory';
+      const levels = [6, 8, 10, 12].filter(n => n <= D.ids.length); let pairs = levels[0] ?? D.ids.length, timer = 0, t0 = 0, moves = 0, found = 0, open: HTMLButtonElement[] = [], lock = false;
+      const best = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
+      const lv = $('mm-levels'); lv.replaceChildren(); (levels.length ? levels : [pairs]).forEach(n => { const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.n = String(n); b.textContent = D.ui.pairs.replace('{n}', String(n)); b.setAttribute('aria-pressed', String(n === pairs)); b.addEventListener('click', () => { pairs = n; lv.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', String((x as HTMLElement).dataset.n === String(n)))); start(); }); li.append(b); lv.append(li); });
+      const stats = () => { const b = best()[pairs]; $('mm-stats').textContent = `${D.ui.moves}: ${moves}  ${D.ui.time}: ${t0 ? Math.floor((Date.now() - t0) / 1000) : 0}s` + (b ? `  ${D.ui.best}: ${b.moves} / ${b.time}s` : ''); };
+      const start = () => {
+        window.clearInterval(timer); t0 = 0; moves = 0; found = 0; open = []; lock = false; $('mm-win').hidden = true;
+        const picks = shuffle<number>(D.ids.map((_: string, i: number) => i)).slice(0, pairs), deck = shuffle<number>([...picks, ...picks]), board = $('mm-board'); board.replaceChildren();
+        board.style.setProperty('--cols', String(deck.length <= 12 ? 4 : deck.length <= 16 ? 4 : 5));
+        deck.forEach((k, n) => {
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'mcard'; b.dataset.k = String(k); b.setAttribute('aria-label', `${D.ui.card.replace('{n}', String(n + 1))} (${D.ui.hidden})`);
+          const front = document.createElement('span'), back = document.createElement('span'); front.className = 'mf'; back.className = 'mb'; front.textContent = '?'; front.setAttribute('aria-hidden', 'true');
+          const src = document.querySelector<HTMLImageElement>(`#mm-imgs img[data-id="${D.ids[k]}"]`); if (src) { const im = src.cloneNode(true) as HTMLImageElement; im.removeAttribute('data-id'); back.append(im); } back.setAttribute('aria-hidden', 'true');
+          b.append(front, back); b.addEventListener('click', () => flip(b)); board.append(b);
+        });
+        stats(); timer = window.setInterval(() => { if (t0) stats(); }, 500);
+      };
+      const flip = (b: HTMLButtonElement) => {
+        if (lock || b.classList.contains('up') || b.classList.contains('done')) return; if (!t0) t0 = Date.now();
+        b.classList.add('up'); b.setAttribute('aria-label', D.names[Number(b.dataset.k)]); open.push(b); if (open.length < 2) return;
+        moves++; const [a, c] = open;
+        if (a.dataset.k === c.dataset.k) { a.classList.add('done'); c.classList.add('done'); open = []; found++; stats(); if (found === pairs) win(); }
+        else { lock = true; setTimeout(() => { [a, c].forEach(x => { x.classList.remove('up'); x.setAttribute('aria-label', `${D.ui.card.replace('{n}', '?')} (${D.ui.hidden})`); }); open = []; lock = false; }, 800); stats(); }
+      };
+      const win = () => {
+        window.clearInterval(timer); const sec = Math.floor((Date.now() - t0) / 1000), s = best(), prev = s[pairs], nb = !prev || moves < prev.moves || (moves === prev.moves && sec < prev.time);
+        if (nb) { s[pairs] = { moves, time: sec }; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} }
+        $('mm-win-t').textContent = D.ui.win + (nb ? ' ' + D.ui.newBest : ''); $('mm-win-s').textContent = `${D.ui.moves}: ${moves} / ${D.ui.time}: ${D.ui.sec.replace('{n}', String(sec))}`; ($('mm-x') as HTMLAnchorElement).href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(D.ui.xText.replace('{m}', String(moves)).replace('{s}', String(sec)))}&url=${encodeURIComponent(location.origin + import.meta.env.BASE_URL)}`;
+        $('mm-win').hidden = false; stats(); unlock('memory');
+      };
+      $('mm-start').addEventListener('click', start); $('mm-again').addEventListener('click', start); start();
+    });
+  </script>
+</Base>
