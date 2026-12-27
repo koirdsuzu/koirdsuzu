@@ -1,0 +1,76 @@
+---
+import Base from '../layouts/Base.astro';
+import PlayLinks from '../components/PlayLinks.astro';
+import { Image } from 'astro:assets';
+import { stampGroups } from '../data/stamps';
+import { coverOf } from '../lib/stamps';
+import { THEMES } from '../lib/cardRender';
+import { type Lang } from '../config/site';
+import { getT } from '../i18n';
+const { lang } = Astro.props as { lang: Lang }; const t = getT(lang), c = t.card;
+const stamps = stampGroups.flatMap(g => g.items).filter(i => coverOf(i.id)).map(i => ({ id: i.id, title: lang === 'en' ? i.titleEn : i.title, img: coverOf(i.id)! }));
+const keys = Object.keys(c.labels), multi = ['oshi', 'devices', 'yen', 'artist', 'game', 'hobby', 'message'];
+const data = { labels: c.labels, sample: c.sampleData, foot: c.foot, xText: c.xText, saved: c.saved };
+---
+<Base title={c.title} description={c.lead} ogSlug={`${lang}/card`} crumbs={[{ label: c.title }]}>
+  <div class="wrap" id="cx" data-card={JSON.stringify(data)}><h1>{c.title}</h1>
+    <p>{c.lead}</p><p class="meta">{c.privacy}</p>
+    <div class="cardx">
+      <section class="cardx-prev" aria-label={c.preview}>
+        <canvas id="c-cv" width="1600" height="1200" role="img" aria-label={c.previewAlt}></canvas>
+        <p class="g-row"><button id="c-save" class="btn" type="button">{c.save}</button><button id="c-nat" class="btn alt" type="button" hidden>{c.share}</button><a id="c-x" class="btn alt" target="_blank" rel="noopener noreferrer">{c.x}</a><span id="c-msg" role="status"></span></p>
+      </section>
+      <section class="cardx-form">
+        <fieldset class="cc"><legend class="px">{c.iconTitle}</legend>
+          <div class="c-stamps" role="radiogroup" aria-label={c.iconStamp}>{stamps.map((s, i) => <label class="c-st" title={s.title}><input type="radio" name="c-icon" value={`stamp:${s.id}`} checked={i === 0} /><Image data-sid={s.id} src={s.img} width={160} height={160} alt={s.title} loading="eager" /></label>)}</div>
+          <p><label class="c-up">{c.iconUpload} <input type="file" id="c-file" accept="image/*" /></label><input type="radio" name="c-icon" value="upload" id="c-upr" hidden /></p>
+          <p><label><input type="radio" name="c-icon" value="none" /> {c.iconNone}</label></p>
+        </fieldset>
+        <fieldset class="cc"><legend class="px">{c.themeTitle}</legend>
+          <div class="c-themes">{Object.entries(THEMES).map(([k, th], i) => <label class="c-th"><input type="radio" name="c-theme" value={k} checked={i === 0} /><span class="c-sw" style={`background:${th.bg}`} aria-hidden="true"></span>{c.themes[k as keyof typeof c.themes]}</label>)}</div>
+        </fieldset>
+        <fieldset class="cc"><legend class="px">{c.fieldsTitle}</legend>
+          {keys.map(k => <p class="c-row"><label for={`c-f-${k}`}>{c.labels[k].replace('{y}', String(new Date().getFullYear()).slice(2))}</label>
+            {multi.includes(k) ? <textarea id={`c-f-${k}`} data-k={k} rows={k === 'message' ? 4 : 3} maxlength={k === 'message' ? 240 : 100}></textarea> : <input id={`c-f-${k}`} data-k={k} type="text" maxlength={40} />}</p>)}
+          <p class="g-row"><button id="c-sample" class="btn alt" type="button">{c.sample}</button><button id="c-clear" class="btn alt" type="button">{c.clear}</button></p>
+        </fieldset>
+      </section>
+    </div>
+    <PlayLinks lang={lang} current="/card/" />
+  </div>
+  <script>
+    import { unlock } from '../scripts/achievements';
+    import { renderCard } from '../lib/cardRender';
+    document.addEventListener('astro:page-load', () => {
+      const root = document.getElementById('cx'); if (!root || !root.dataset.card) return;
+      const D = JSON.parse(root.dataset.card), $ = (id: string) => document.getElementById(id)!, KEY = 'koipi.card';
+      const cv = $('c-cv') as HTMLCanvasElement, ctx = cv.getContext('2d')!, inputs = [...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-k]')];
+      let upload: HTMLImageElement | null = null, raf = 0;
+      const values = () => Object.fromEntries(inputs.map(i => [i.dataset.k!, i.value]));
+      const picked = (name: string) => root.querySelector<HTMLInputElement>(`input[name=${name}]:checked`)?.value ?? '';
+      const draw = () => {
+        const ic = picked('c-icon'); let av: HTMLImageElement | null = null;
+        if (ic.startsWith('stamp:')) av = root.querySelector<HTMLImageElement>(`img[data-sid="${ic.slice(6)}"]`); else if (ic === 'upload') av = upload;
+        const labels = { ...D.labels, age: D.labels.age.replace('{y}', String(new Date().getFullYear()).slice(2)) };
+        renderCard(ctx, { v: values(), labels, theme: picked('c-theme') || 'brown', avatar: av && av.naturalWidth ? av : null, avatarSize: av ? [av.naturalWidth, av.naturalHeight] : undefined, foot: D.foot });
+      };
+      const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); };
+      const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ v: values(), theme: picked('c-theme'), icon: picked('c-icon') === 'upload' ? 'none' : picked('c-icon') })); } catch {} };
+      try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); inputs.forEach(i => { const v = s.v?.[i.dataset.k!]; if (typeof v === 'string') i.value = v; });
+        if (s.theme) { const r = root.querySelector<HTMLInputElement>(`input[name=c-theme][value="${s.theme}"]`); if (r) r.checked = true; } if (s.icon) { const r = root.querySelector<HTMLInputElement>(`input[name=c-icon][value="${s.icon}"]`); if (r) r.checked = true; } } catch {}
+      root.addEventListener('input', e => { const t = e.target as HTMLElement; if (t.id === 'c-file') return; persist(); later(); });
+      root.addEventListener('change', e => { if ((e.target as HTMLElement).id !== 'c-file') { persist(); later(); } });
+      ($('c-file') as HTMLInputElement).addEventListener('change', e => {
+        const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return; const im = new Image(); im.onload = () => { upload = im; ($('c-upr') as HTMLInputElement).checked = true; draw(); }; im.src = URL.createObjectURL(f);
+      });
+      $('c-sample').addEventListener('click', () => { inputs.forEach(i => { i.value = D.sample[i.dataset.k!] ?? ''; }); persist(); draw(); });
+      $('c-clear').addEventListener('click', () => { inputs.forEach(i => { i.value = ''; }); persist(); draw(); });
+      const blob = () => new Promise<Blob | null>(r => { draw(); cv.toBlob(r, 'image/png'); });
+      $('c-save').addEventListener('click', async () => { const b = await blob(); if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'koipi-profile-card.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); $('c-msg').textContent = D.saved; unlock('card'); });
+      const nat = $('c-nat') as HTMLButtonElement; nat.hidden = !(navigator.share && navigator.canShare);
+      nat.addEventListener('click', async () => { const b = await blob(); if (!b) return; const f = new File([b], 'profile-card.png', { type: 'image/png' }); try { if (navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], url: location.origin + import.meta.env.BASE_URL }); unlock('card'); } } catch {} });
+      ($('c-x') as HTMLAnchorElement).href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(D.xText)}&url=${encodeURIComponent(location.origin + import.meta.env.BASE_URL + 'card/')}`;
+      draw(); (document as any).fonts?.load('28px DotGothic16').then(draw).catch(() => {}); (document as any).fonts?.ready.then(draw);
+    });
+  </script>
+</Base>

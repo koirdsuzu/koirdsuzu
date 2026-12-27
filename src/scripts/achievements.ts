@@ -20,6 +20,7 @@ export const ACH: readonly { id: string; seasonal?: boolean; ja: Txt; en: Txt }[
   { id: 'quiz', ja: { title: '診断してみた', desc: 'スタンプ診断で結果を出した。', hint: 'スタンプ診断で、自分に似たキャラを見つけよう。' }, en: { title: 'Self-Discovery', desc: 'Got a result in the sticker quiz.', hint: 'Find the character that resembles you in the sticker quiz.' } },
   { id: 'omikuji', ja: { title: '今日の運勢', desc: '日替わりおみくじを引いた。', hint: '日替わりおみくじを引いてみよう。' }, en: { title: 'Today’s Fortune', desc: 'Drew the daily omikuji.', hint: 'Draw the daily omikuji.' } },
   { id: 'memory', ja: { title: '記憶力バッチリ', desc: 'スタンプ神経衰弱をクリアした。', hint: 'スタンプ神経衰弱を、最後までクリアしよう。' }, en: { title: 'Sharp Memory', desc: 'Cleared the sticker memory game.', hint: 'Clear the sticker memory game.' } },
+  { id: 'card', ja: { title: '自己紹介カード', desc: '自己紹介カードを作って保存した。', hint: '自己紹介カードメーカーで、自分のカードを作ってみよう。' }, en: { title: 'Profile Card', desc: 'Made and saved a profile card.', hint: 'Make your own card with the Profile Card Maker.' } },
   { id: 'room', ja: { title: '秘密の部屋', desc: '隠された部屋にたどり着いた。', hint: 'このページを見つける。' }, en: { title: 'The Secret Room', desc: 'Reached the hidden room.', hint: 'Find this page.' } },
 ];
 export const required = () => ACH.filter(a => !a.seasonal); // コンプリート判定は季節限定を除く
